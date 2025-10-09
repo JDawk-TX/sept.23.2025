@@ -1,0 +1,55 @@
+#!/bin/bash
+# Use this for your user data (script from top to bottom)
+# install httpd (Linux 2 version)
+yum update -y
+yum install -y httpd
+systemctl start httpd
+systemctl enable httpd
+
+# Get the IMDSv2 token
+TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+
+# Background the curl requests
+curl -H "X-aws-ec2-metadata-token: $TOKEN" -s http://169.254.169.254/latest/meta-data/local-ipv4 &> /tmp/local_ipv4 &
+curl -H "X-aws-ec2-metadata-token: $TOKEN" -s http://169.254.169.254/latest/meta-data/placement/availability-zone &> /tmp/az &
+curl -H "X-aws-ec2-metadata-token: $TOKEN" -s http://169.254.169.254/latest/meta-data/network/interfaces/macs/ &> /tmp/macid &
+wait
+
+macid=$(cat /tmp/macid)
+local_ipv4=$(cat /tmp/local_ipv4)
+az=$(cat /tmp/az)
+vpc=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" -s http://169.254.169.254/latest/meta-data/network/interfaces/macs/${macid}/vpc-id)
+
+echo "
+<!doctype html>
+<html lang=\"en\" class=\"h-100\">
+<head>
+<title>Class7:Zion EC2 instance</title>
+</head>
+
+<body>
+<div>
+<h1>AWS Class7: Zion</h1>
+<h2>Week 1 - 3</h2>
+<h2>"I, Jimmy D, Thank Theo And Jarard, For Teaching Me About Ec2s In Aws. One Step Closer To Escaping Keisha!
+"With This Class, I Will Net $150,000 Per Year!"</h2>
+  </div>
+
+<br>
+<h2>Mrs.</h2>
+<img src="https://i.makeagif.com/media/12-15-2015/PB2xdd.gif" alt="La Negra Bonita">
+<h2>Happy Place!</h2>
+<img src="https://cdn.sanity.io/images/nxpteyfv/goguides/5e75ccd83426a558e5a86a2609a9e09295a29ac3-1600x1066.jpg" alt="DR">
+</br>
+
+<p><b>Instance Name:</b> $(hostname -f) </p>
+<p><b>Instance Private Ip Address: </b> ${local_ipv4}</p>
+<p><b>Availability Zone: </b> ${az}</p>
+<p><b>Virtual Private Cloud (VPC):</b> ${vpc}</p>
+</div>
+</body>
+</html>
+" > /var/www/html/index.html
+
+# Clean up the temp files
+rm -f /tmp/local_ipv4 /tmp/az /tmp/macid
